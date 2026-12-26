@@ -154,7 +154,7 @@ draw();spy();
 <style>
 [data-s].sold-out{position:relative;pointer-events:none}
 [data-s].sold-out>*:not(.sold-badge){filter:grayscale(1);opacity:.45}
-.sold-badge{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#444;color:#fff;padding:4px 18px;border-radius:20px;font-weight:700;z-index:2}
+.sold-badge{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#444;color:#fff;padding:4px 18px;border-radius:20px;font-weight:700;text-align:center;line-height:1.3;white-space:nowrap;z-index:2}
 </style>
 <script>
 (function(){
@@ -173,7 +173,7 @@ draw();spy();
         var off=sold.has(key(el.dataset.s)), badge=el.querySelector(".sold-badge");
         el.classList.toggle("sold-out",off);
         el.querySelectorAll("button").forEach(function(b){b.disabled=off});
-        if(off&&!badge){badge=document.createElement("span");badge.className="sold-badge";badge.textContent="خلص";el.appendChild(badge)}
+        if(off&&!badge){badge=document.createElement("span");badge.className="sold-badge";badge.innerHTML="غير متوفر<br><small dir=\"ltr\">Sold out</small>";el.appendChild(badge)}
         if(!off&&badge) badge.remove();
       });
     }).catch(function(){});
