@@ -195,7 +195,7 @@ function press(box,i){$$(box+' button').forEach((b,j)=>b.setAttribute('aria-pres
 HEADS.forEach((n,i)=>{const b=document.createElement('button');b.className='pic';b.setAttribute('aria-label','رأس '+(i+1));b.setAttribute('aria-pressed',!i);b.innerHTML=`<img src="${src(`img/${n}.webp`)}" alt="">`;b.onclick=()=>{head=i;press('#heads',i);draw()};$('#heads').append(b)});
 function draw(){
  const w=$('#stage').clientWidth,cx=w/2,ay=120,two=S.length>1,three=S.length>2;
- const G=32,F=three?62:two?40:27,dirs=three?[.46,0,-.46]:two?[.3,-.3]:[0],unit=dirs.map(k=>{const l=Math.hypot(k,1);return[k/l,1/l]});
+ const G=28,F=27,dirs=three?[.46,0,-.46]:two?[.3,-.3]:[0],unit=dirs.map(k=>{const l=Math.hypot(k,1);return[k/l,1/l]});
  const len=s=>F+Math.max(s.beads.length-1,0)*G+16,H=Math.max(380,ay+Math.max(...S.map(len))+140);
  $('#stage').style.height=H+'px';
  const at=(i,q)=>[cx+unit[i][0]*q,ay+unit[i][1]*q],ends=S.map((s,i)=>at(i,len(s))),c='url(#mgrad)',tones=gold?['#f1d98a','#a87b16','#f7e7ad','#c39425']:['#ffffff','#c5d0dc','#ffffff','#dde5ee'];
@@ -252,7 +252,7 @@ renderReady();
 $('#ready').onclick=e=>{const b=e.target.closest('button');if(b){b.setAttribute('aria-pressed',b.getAttribute('aria-pressed')!='true');count()}};
 
 const picked=()=>$$('#ready [aria-pressed=true]').map(x=>+x.dataset.i);
-const started=()=>S.some(x=>x.beads.length||x.end!=null),full=()=>S.some(x=>x.beads.length>=5);
+const started=()=>S.some(x=>x.beads.length||x.end!=null),full=()=>S.flatMap(x=>[x.end,...x.beads.flatMap(o=>[o.b,o.L,o.R])]).filter(n=>n!=null).length>=5;
 function count(){const n=picked().length+(full()?1:0);$('#cartBtn').textContent=t('السلة','Cart')+(n?` (${n})`:'')}
 const PIC={};
 function needs(){const out=[];if(started())S.flatMap(x=>[...x.beads.flatMap(o=>[o.b,o.L,o.R]),x.end]).filter(n=>n!=null&&isF(n)).forEach((n,k)=>out.push([`f${k}-${(n-F0)%8}`,`إطار ${FN[(n-F0)%8]} ${k+1}`]));
@@ -268,7 +268,7 @@ $('#cartBtn').onclick=openCart;$('#close').onclick=()=>$('#cart').hidden=true;
 let ship=-1;
 $$('#ship button').forEach((b,i)=>b.onclick=()=>{ship=i;press('#ship',i);$('#addr').hidden=i!=0;$('#msg').textContent=''});
 $('#copy').onclick=async()=>{const r=picked().map(i=>`جاهزة: ${names[i]} (${ready[i]} ريال)`),num=n=>n==null?'':pad(n+1);
- if(started()&&!full()){$('#msg').textContent=t('تصميمك يحتاج دلاية فيها ٥ خرزات على الأقل','Your design needs a strand with at least 5 beads');return}
+ if(started()&&!full()){$('#msg').textContent=t('ميداليتك تحتاج ٥ قطع على الأقل','Your keychain needs at least 5 pieces');return}
  if(!r.length&&!full()){$('#msg').textContent=t('السلة فاضية','Your cart is empty');return}
  const used=full()?S.flatMap(s=>[...s.beads.flatMap(o=>[o.L,o.R]),s.end]).filter(n=>n!=null&&isF(n)):[];
  if(!$('#name').value.trim()){$('#msg').textContent=t('اكتبي اسمك','Enter your name');return}
@@ -315,15 +315,23 @@ v.ontimeupdate=()=>{if(v.duration)$('#cap').textContent=caps[0]};
 $('#skip').onclick=out;v.onended=finish;v.onerror=finish;v.muted=true;v.play().catch(finish);
 $('#start').onclick=()=>{$('#startBox').hidden=true;$('#build').hidden=false;draw()};
 $$('#tabs button').forEach((b,i)=>b.onclick=()=>{press('#tabs',i);$('#beads').hidden=!!i;$('#charmBox').hidden=!i});
+// يشيل الخلفية السادة المتصلة بأطراف الصورة ويقص الفراغ
+function cut(url){return new Promise((ok,no)=>{const im=new Image();im.crossOrigin='anonymous';im.onerror=no;im.onload=()=>{try{
+ const k=Math.min(1,400/Math.max(im.width,im.height)),c=document.createElement('canvas'),W=c.width=Math.round(im.width*k),H=c.height=Math.round(im.height*k),x=c.getContext('2d');x.drawImage(im,0,0,W,H);
+ const d=x.getImageData(0,0,W,H),p=d.data,bg=[p[0],p[1],p[2]],seen=new Uint8Array(W*H),st=[];
+ for(let i=0;i<W;i++)st.push(i,(H-1)*W+i);for(let j=0;j<H;j++)st.push(j*W,j*W+W-1);
+ while(st.length){const q=st.pop();if(seen[q])continue;seen[q]=1;const o=q*4;if(p[o+3]&&Math.hypot(p[o]-bg[0],p[o+1]-bg[1],p[o+2]-bg[2])>38)continue;p[o+3]=0;const a=q%W,b=q/W|0;if(a)st.push(q-1);if(a<W-1)st.push(q+1);if(b)st.push(q-W);if(b<H-1)st.push(q+W)}
+ let l=W,t=H,r=0,m=0;for(let q=0;q<W*H;q++)if(p[q*4+3]){const a=q%W,b=q/W|0;l=Math.min(l,a);r=Math.max(r,a);t=Math.min(t,b);m=Math.max(m,b)}
+ if(r<=l||m<=t)return no();x.putImageData(d,0,0);const o=document.createElement('canvas');o.width=r-l+1;o.height=m-t+1;o.getContext('2d').drawImage(c,l,t,o.width,o.height,0,0,o.width,o.height);ok(o.toDataURL('image/png'))}catch(e){no(e)}};im.src=url})}
 function csv(x){const rows=[[]];let v='',q=false;for(let i=0;i<x.length;i++){const c=x[i];if(q){if(c=='"'){if(x[i+1]=='"'){v+='"';i++}else q=false}else v+=c}else if(c=='"')q=true;else if(c==','){rows.at(-1).push(v);v=''}else if(c=='\n'){rows.at(-1).push(v);v='';rows.push([])}else if(c!='\r')v+=c}rows.at(-1).push(v);return rows}
 const colors={'أحمر':'red','أزرق':'blue','وردي':'pink','أبيض':'white','أخضر':'green','أسود':'black'};
 if(SHEET)fetch(SHEET).then(r=>{if(!r.ok)throw 0;return r.text()}).then(x=>{for(const row of csv(x).slice(1)){const [type,name,pr,colour,link,stock]=row.map(v=>(v||'').replace(/[<>"`]/g,'').trim());const id=(row[6]||'').trim(),sold=/سولد|sold/i.test(stock||'');
  if(id){if(sold)type=='جاهزة'?OUTR.add(name):OUT.add(parseInt(id,10)-1);continue}
  if(!link||(stock=='لا'&&type=='جاهزة'))continue;
  if(sold)type=='جاهزة'?OUTR.add(name):OUT.add(price.length);
- const num=+pr.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g,''),m=link.match(/drive\.google\.com.*?(?:\/d\/|id=)([\w-]+)/),url=m?`https://drive.google.com/thumbnail?id=${m[1]}&sz=w600`:link;
+ const num=+pr.replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^\d.]/g,''),m=link.match(/drive\.google\.com.*?(?:\/d\/|id=)([\w-]+)/),url=m?`https://lh3.googleusercontent.com/d/${m[1]}=w600`:link;
  if(type=='جاهزة'){const n=ready.length;A[`img/r${n}.webp`]=url;ready.push(String(num));names.push(name)}
- else{const n=price.length;A[`img/p${n}.webp`]=A[`img/q${n}.webp`]=url;price.push(num);if(stock!='لا'){(type=='معلقة'||type=='معلّقة'?CHARMS:BEADS).push(n);col[colors[colour]]?.push(n)}}}
+ else{const n=price.length;A[`img/p${n}.webp`]=A[`img/q${n}.webp`]=url;price.push(num);cut(url).then(u=>{A[`img/p${n}.webp`]=A[`img/q${n}.webp`]=u;grids();draw()}).catch(()=>{});if(stock!='لا'){(type=='معلقة'||type=='معلّقة'?CHARMS:BEADS).push(n);col[colors[colour]]?.push(n)}}}
  grids();renderReady()}).catch(()=>{$('#msg').textContent='ما قدرنا نحمّل المنتجات الجديدة'});
 $$('#sections button').forEach(b=>b.onclick=()=>$('#'+b.dataset.go).scrollIntoView({behavior:'smooth'}));
 addEventListener('resize',draw);draw();grids();$('#cartBtn').dataset.on=1;count();
