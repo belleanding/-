@@ -143,7 +143,7 @@ button:disabled{opacity:.45;cursor:default}.ready button:disabled::after{display
 <p data-en="We make your keychain with great care">يتم صنع ميداليتك بكل حرص 🤍</p>
 <button id="co">إزالة الكوستر</button>
 <div class="row" id="which"></div>
-<p id="total"></p><p id="hint" role="status"></p><button id="del" hidden data-en="Remove selected bead">شيلي الخرزة المحددة</button>
+<button id="another" data-en="+ Save it and design another">+ احفظيها وصممي ميدالية ثانية</button><p id="total"></p><p id="hint" role="status"></p><button id="del" hidden data-en="Remove selected bead">شيلي الخرزة المحددة</button>
 </div><div class="pick"><div id="colors"></div><div>
 <div class="row tabs" id="tabs"><button aria-pressed="true" data-en="Beads">الخرز</button><button aria-pressed="false" data-en="Charms">المعلّقات</button></div>
 <div class="grid" id="beads"></div>
@@ -253,30 +253,34 @@ $('#ready').onclick=e=>{const b=e.target.closest('button');if(b){b.setAttribute(
 
 const picked=()=>$$('#ready [aria-pressed=true]').map(x=>+x.dataset.i);
 const started=()=>S.some(x=>x.beads.length||x.end!=null),full=()=>S.flatMap(x=>[x.end,...x.beads.flatMap(o=>[o.b,o.L,o.R])]).filter(n=>n!=null).length>=5;
-function count(){const n=picked().length+(full()?1:0);$('#cartBtn').textContent=t('السلة','Cart')+(n?` (${n})`:'')}
-const PIC={};
+function count(){const n=picked().length+MORE.length+(full()?1:0);$('#cartBtn').textContent=t('السلة','Cart')+(n?` (${n})`:'')}
+const PIC={},MORE=[];
+function design(){const num=n=>n==null?'':pad(n+1),all=S.flatMap(s=>[...s.beads.flatMap(o=>[o.b,o.L,o.R]),s.end]).filter(n=>n!=null),frames=all.filter(isF),sum=all.reduce((a,n)=>a+price[n],0);
+ return{sum,frames:frames.length,text:[...frames.map(n=>`رقم ${pad(n+1)} = ${fname(n)}`),`الرأس: ${head+1} - ${gold?'ذهبي':'فضي'}`,...S.map((s,i)=>`الدلاية ${i+1}: `+s.beads.map(o=>num(o.b)+(o.R!=null?` (يمين ${num(o.R)})`:'')+(o.L!=null?` (يسار ${num(o.L)})`:'')).join('، ')+(s.end!=null?` | تحت ${num(s.end)}`:'')),`السعر: ${sum} ريال`].join('\n')}}
+const clearDesign=()=>{S=[{beads:[],end:null}];cur=0;sel=null;draw()};
+$('#another').onclick=()=>{if(!full()){$('#hint').textContent=t('ميداليتك تحتاج ٥ قطع على الأقل','Your keychain needs at least 5 pieces');return}if(MORE.length>=4){$('#hint').textContent=t('وصلتي الحد: خمس ميداليات','Limit reached: 5 keychains');return}MORE.push(design());clearDesign();count();$('#hint').textContent=t('انحفظت في السلة، صممي الثانية','Saved to cart, design the next one')};
 function needs(){const out=[];if(started())S.flatMap(x=>[...x.beads.flatMap(o=>[o.b,o.L,o.R]),x.end]).filter(n=>n!=null&&isF(n)).forEach((n,k)=>out.push([`f${k}-${(n-F0)%8}`,`إطار ${FN[(n-F0)%8]} ${k+1}`]));
  picked().forEach(i=>{if(/صور/.test(ready[i]+names[i]))out.push([`r${i}`,names[i]])});return out}
 function photoFields(){$('#photos').innerHTML=needs().length?`<p class="ph">${t('أرسلي الصورة لي على التيك توك 📷','Send me the photo on TikTok 📷')}</p>`:'';return;$('#photos').innerHTML=needs().map(([k,n])=>`<label class="ph"><span>${t('صورة','Photo')}: <bdi>${n}</bdi> *</span><input type="file" accept="image/*" data-k="${k}"><small>${PIC[k]?'✓ '+PIC[k].name.replace(/[<>&]/g,''):t('مطلوبة','Required')}</small></label>`).join('')}
 $('#photos').onchange=e=>{const f=e.target.files[0];if(f){PIC[e.target.dataset.k]=f;$('#msg').textContent='';photoFields()}};
 function openCart(){$('#form').hidden=false;$('#done').hidden=true;$('#msg').textContent='';
- const l=picked().map(i=>[i,`${names[i]} · <bdi>${ready[i]} ${t('ريال','SAR')}</bdi>`]);if(started())l.unshift(['d',t('ميدالية من تصميمك','Your design')+' · '+$('#total').textContent]);
+ const l=picked().map(i=>[i,`${names[i]} · <bdi>${ready[i]} ${t('ريال','SAR')}</bdi>`]);MORE.forEach((d,i)=>l.push(['m'+i,`${t('ميدالية من تصميمك','Your design')} ${i+1} · ${d.sum} ${t('ريال','SAR')}`]));if(started())l.unshift(['d',t('ميدالية من تصميمك','Your design')+' · '+$('#total').textContent]);
  $('#items').innerHTML=l.length?l.map(([k,x])=>`<li><span>${x}</span><button data-rm="${k}" aria-label="${t('حذف','Remove')}">✕</button></li>`).join(''):`<li>${t('السلة فاضية','Your cart is empty')}</li>`;photoFields();$('#cart').hidden=false}
 $('#items').onclick=e=>{const k=e.target.dataset.rm;if(k==null)return;
- if(k=='d'){S=[{beads:[],end:null}];cur=0;sel=null;draw()}else $(`#ready [data-i="${k}"]`).setAttribute('aria-pressed',false);count();openCart()};
+ if(k=='d')clearDesign();else if(k[0]=='m')MORE.splice(+k.slice(1),1);else $(`#ready [data-i="${k}"]`).setAttribute('aria-pressed',false);count();openCart()};
 $('#cartBtn').onclick=openCart;$('#close').onclick=()=>$('#cart').hidden=true;
 let ship=-1;
 $$('#ship button').forEach((b,i)=>b.onclick=()=>{ship=i;press('#ship',i);$('#addr').hidden=i!=0;$('#msg').textContent=''});
 $('#copy').onclick=async()=>{const r=picked().map(i=>`جاهزة: ${names[i]} (${ready[i]} ريال)`),num=n=>n==null?'':pad(n+1);
  if(started()&&!full()){$('#msg').textContent=t('ميداليتك تحتاج ٥ قطع على الأقل','Your keychain needs at least 5 pieces');return}
- if(!r.length&&!full()){$('#msg').textContent=t('السلة فاضية','Your cart is empty');return}
- const used=full()?S.flatMap(s=>[...s.beads.flatMap(o=>[o.L,o.R]),s.end]).filter(n=>n!=null&&isF(n)):[];
+ if(!r.length&&!full()&&!MORE.length){$('#msg').textContent=t('السلة فاضية','Your cart is empty');return}
+ const mine=[...MORE,...(full()?[design()]:[])];
  if(!$('#name').value.trim()){$('#msg').textContent=t('اكتبي اسمك','Enter your name');return}
  if(ship<0){$('#msg').textContent=t('اختاري طريقة الاستلام','Choose delivery or pickup');return}
  if(ship==0&&!$('#addr').value.trim()){$('#msg').textContent=t('اكتبي العنوان ورقم الجوال','Enter your address and phone');return}
  const miss=[];
  if(miss.length){$('#msg').textContent=t('أرفقي الصورة: ','Attach the photo: ')+miss.map(x=>x[1]).join('، ');return}
- const txt=['طلب Maison Perle',...used.map(n=>`رقم ${pad(n+1)} = ${fname(n)}`),`الاسم: ${$('#name').value}`,...(full()?[`الرأس: ${head+1} - ${gold?'ذهبي':'فضي'}`,...S.map((s,i)=>`الدلاية ${i+1}: `+s.beads.map(o=>num(o.b)+(o.R!=null?` (يمين ${num(o.R)})`:'')+(o.L!=null?` (يسار ${num(o.L)})`:'')).join('، ')+(s.end!=null?` | تحت ${num(s.end)}`:'')),$('#total').textContent]:[]),...r,`إضافة: ${$('#extra').value}`,ship==0?`الاستلام: توصيل - ${$('#addr').value.trim()}`:'الاستلام: من البيت',...(needs().length?['الصورة: أرسليها لي على التيك توك']:[])].join('\n');
+ const txt=['طلب Maison Perle',`الاسم: ${$('#name').value}`,...mine.map((d,i)=>`ميدالية تصميم ${i+1}:\n${d.text}`),...r,`إضافة: ${$('#extra').value}`,ship==0?`الاستلام: توصيل - ${$('#addr').value.trim()}`:'الاستلام: من البيت',...(needs().length||MORE.some(d=>d.frames)?['الصورة: أرسليها لي على التيك توك']:[])].join('\n');
  let m=t('انتسخ طلبك','Order copied');try{await navigator.clipboard.writeText(txt)}catch(e){m=t('انسخيه من هنا:','Copy it from here:')+'\n'+txt}
  const photos=[];
  const card=await makeCard(txt,photos),jpg=await new Promise(res=>card.toBlob(res,'image/jpeg',.9));
